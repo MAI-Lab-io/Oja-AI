@@ -149,6 +149,9 @@ if UPLOAD_SCAN_MODE not in {'development', 'clamav'} or (not DEBUG and UPLOAD_SC
     raise ImproperlyConfigured('Production upload validation requires UPLOAD_SCAN_MODE=clamav.')
 CLAMAV_HOST = env('CLAMAV_HOST', default='127.0.0.1')
 CLAMAV_PORT = env.int('CLAMAV_PORT', default=3310)
+CLAMAV_TIMEOUT_SECONDS = env.int('CLAMAV_TIMEOUT_SECONDS', default=300)
+if not 1 <= CLAMAV_PORT <= 65535 or not 1 <= CLAMAV_TIMEOUT_SECONDS <= 3600:
+    raise ImproperlyConfigured('CLAMAV_PORT must be 1-65535 and CLAMAV_TIMEOUT_SECONDS must be 1-3600.')
 FILE_UPLOAD_MAX_MEMORY_SIZE = 0
 DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 DATA_UPLOAD_MAX_NUMBER_FILES = 1
@@ -165,11 +168,17 @@ STORAGES = {
     },
 }
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='Oja AI <noreply@localhost>')
+mail_backend = env('EMAIL_BACKEND', default='accounts.mail_backends.ReadableConsoleEmailBackend')
+mail_use_tls = env.bool('EMAIL_USE_TLS', default=True)
+mail_use_ssl = env.bool('EMAIL_USE_SSL', default=False)
+if mail_backend.endswith('smtp.EmailBackend') and mail_use_tls and mail_use_ssl:
+    raise ImproperlyConfigured('EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be enabled for SMTP.')
+
 MAILERS = {'default': {
-    'BACKEND': env('EMAIL_BACKEND', default='accounts.mail_backends.ReadableConsoleEmailBackend'),
+    'BACKEND': mail_backend,
     'OPTIONS': {
         'host': env('EMAIL_HOST', default='localhost'), 'port': env.int('EMAIL_PORT', default=587),
         'username': env('EMAIL_HOST_USER', default=''), 'password': env('EMAIL_HOST_PASSWORD', default=''),
-        'use_tls': env.bool('EMAIL_USE_TLS', default=True), 'timeout': 15,
-    } if env('EMAIL_BACKEND', default='').endswith('smtp.EmailBackend') else {},
+        'use_tls': mail_use_tls, 'use_ssl': mail_use_ssl, 'timeout': 15,
+    } if mail_backend.endswith('smtp.EmailBackend') else {},
 }}
