@@ -21,6 +21,7 @@ import { UnifiedOjaAIDashboard } from './components/UnifiedOjaAIDashboard'
 import { AdminContributionDashboard } from './components/AdminContributionDashboard'
 import { AdminRoute } from './components/AdminRoute'
 import { NotificationBell, Notification } from './components/NotificationBell'
+import { SiteFooter } from './components/SiteFooter'
 
 // ============================================
 // Types
@@ -176,12 +177,12 @@ function App() {
   // ============================================
   if (!isAuthLoaded) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
+      <div className="min-h-screen flex flex-col bg-gradient-to-br from-blue-50 to-indigo-100"><div className="flex flex-1 items-center justify-center">
         <div className="text-center">
           <Loader2 className="h-12 w-12 mx-auto mb-4 animate-spin text-indigo-600" />
           <p className="text-gray-600">Loading ỌJÀ AI...</p>
         </div>
-      </div>
+      </div><SiteFooter /></div>
     )
   }
 
@@ -192,9 +193,9 @@ function App() {
     return <AuthForm onBack={() => { setShowLoginPage(false); void refresh() }} />
   }
   if (accountError) {
-    return <div role="alert" className="p-8 text-center space-y-4">
+    return <div className="flex min-h-screen flex-col"><main role="alert" className="flex flex-1 flex-col items-center justify-center p-8 text-center space-y-4">
       <p>{accountError}</p><Button onClick={() => void refresh()}>Retry connection</Button>
-    </div>
+    </main><SiteFooter /></div>
   }
   if (!isSignedIn) {
     return <LandingPage onLoginClick={() => setShowLoginPage(true)} onGetStarted={() => window.location.assign('/models')} user={null} isSignedIn={false} />
@@ -214,6 +215,7 @@ function App() {
           >
             <Brain className="h-5 w-5" />
           </button>
+          <SiteFooter />
         </div>
       </AdminRoute>
     )
@@ -242,9 +244,7 @@ function App() {
         <main className="page-container page-content">
           <UserProfile user={userObj} onUserUpdate={() => {}} />
         </main>
-        <footer className="text-center text-sm text-gray-500 py-4">
-          © 2025 MAILAB. All rights reserved
-        </footer>
+        <SiteFooter />
       </div>
     )
   }
@@ -427,11 +427,7 @@ function App() {
         </Tabs>
       </main>
       
-      <footer className="bg-white border-t py-4 mt-8">
-        <div className="max-w-7xl mx-auto px-4 text-center text-sm text-gray-500">
-          © 2025 MAILAB. All rights reserved
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }
