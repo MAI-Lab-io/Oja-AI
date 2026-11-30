@@ -6,7 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 from .models import Artifact, ArtifactDeletion
 from .storage import storage
-from .validation import validate_blob
+from .validation import MalwareDetected, validate_blob
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +30,11 @@ def process_one():
         )
     except Exception as error:
         # Do not expose infrastructure paths, credentials or scanner diagnostics.
+        infected = isinstance(error, MalwareDetected)
         detail = str(error)[:500] if isinstance(error, (ValueError, UnicodeError)) else 'Validation service failed. Cancel this upload and retry after checking the worker.'
-        Artifact.objects.filter(pk=item.pk, lease=item.lease, status='validating').update(status='rejected', scan_status='failed', error=detail)
+        Artifact.objects.filter(pk=item.pk, lease=item.lease, status='validating').update(
+            status='rejected', scan_status='infected' if infected else 'failed', error=detail,
+        )
         logger.warning('Artifact %s validation failed (%s).', item.pk, type(error).__name__)
     return True
 

@@ -19,6 +19,10 @@ EXTENSIONS = {
 }
 
 
+class MalwareDetected(ValueError):
+    """The scanner found malware in an uploaded artifact."""
+
+
 def safe_path(value):
     if not isinstance(value, str) or not value or len(value) > 512:
         raise ValueError('File paths must contain between 1 and 512 characters.')
@@ -174,21 +178,30 @@ def malware_scan(stream):
             raise ValueError('Unscanned uploads cannot pass production validation.')
         return 'not_scanned'
     stream.seek(0)
-    with socket.create_connection((settings.CLAMAV_HOST, settings.CLAMAV_PORT), timeout=30) as connection:
-        connection.settimeout(120)
+    with socket.create_connection(
+        (settings.CLAMAV_HOST, settings.CLAMAV_PORT),
+        timeout=settings.CLAMAV_TIMEOUT_SECONDS,
+    ) as connection:
+        connection.settimeout(settings.CLAMAV_TIMEOUT_SECONDS)
         connection.sendall(b'zINSTREAM\0')
         while chunk := stream.read(64 * 1024):
             connection.sendall(struct.pack('!I', len(chunk)) + chunk)
         connection.sendall(b'\0\0\0\0')
         response = bytearray()
-        while len(response) < 4096:
+        while len(response) <= 4096:
             block = connection.recv(1024)
             if not block:
                 break
             response.extend(block)
-            if b'\0' in block:
+            if b'\0' in response or b'\n' in response:
                 break
-        if bytes(response).strip(b'\0\r\n') != b'stream: OK':
+        if len(response) > 4096 or not response:
+            raise ValueError('Malware scanner returned an invalid response.')
+        result = bytes(response).strip(b'\0\r\n').decode('ascii', errors='replace')
+        if result.endswith(' FOUND'):
+            raise MalwareDetected('Malware was detected in this file; it cannot be published.')
+        if result != 'stream: OK':
+            # ERROR, truncated replies, and unknown replies all fail closed.
             raise ValueError('Malware scan failed or rejected this file.')
     return 'clean'
 
