@@ -107,6 +107,7 @@ HEADLESS_FRONTEND_URLS = {
 }
 LOGIN_REDIRECT_URL = FRONTEND_URL + '/model-zoo'
 REDIS_URL = env('REDIS_URL', default='')
+CONTACT_EMAIL = env('CONTACT_EMAIL', default='')
 CACHES = {'default': (
     {'BACKEND': 'django.core.cache.backends.redis.RedisCache', 'LOCATION': REDIS_URL, 'KEY_PREFIX': 'oja'}
     if REDIS_URL else {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'oja-dev'}
@@ -116,6 +117,7 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.SessionAuthentication'],
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
     'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
+    'DEFAULT_THROTTLE_RATES': {'contact_anon': '5/hour', 'contact_user': '10/hour'},
 }
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'

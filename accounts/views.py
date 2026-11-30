@@ -8,9 +8,15 @@ from django.views.decorators.cache import never_cache
 from allauth.account.stages import EmailVerificationStage, LoginStageController
 from allauth.account.internal.flows.email_verification import send_verification_email_to_address
 from allauth.core import ratelimit
+from django.conf import settings
+from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAdminUser
+from rest_framework import serializers, status
+from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
+from rest_framework.views import APIView
+from .models import OutgoingEmail
 from .permissions import IsVerifiedContributor
 
 
@@ -64,3 +70,60 @@ def contribution_access(request):
 @permission_classes([IsAdminUser])
 def admin_access(request):
     return Response({'isAdmin': True})
+
+
+class ContactMessageSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=120, trim_whitespace=True)
+    email = serializers.EmailField(max_length=254)
+    topic = serializers.ChoiceField(choices=[
+        'Platform question', 'Upload or contribution support', 'Research or partnership',
+        'Report a problem', 'Other',
+    ])
+    message = serializers.CharField(min_length=10, max_length=5000, trim_whitespace=True)
+    website = serializers.CharField(max_length=200, required=False, allow_blank=True, write_only=True)
+
+
+class ContactAnonThrottle(AnonRateThrottle):
+    scope = 'contact_anon'
+
+
+class ContactUserThrottle(UserRateThrottle):
+    scope = 'contact_user'
+
+
+class ContactMessageView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ContactAnonThrottle, ContactUserThrottle]
+
+    def post(self, request):
+        serializer = ContactMessageSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        # Honeypot: quietly accept bot submissions without sending or storing email.
+        if data.get('website'):
+            return Response({'detail': 'Message received.'}, status=status.HTTP_202_ACCEPTED)
+        if not settings.CONTACT_EMAIL:
+            return Response(
+                {'detail': 'The contact form is not configured. Please try again later.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        body = (
+            f"Name: {data['name']}\n"
+            f"Email: {data['email']}\n"
+            f"Topic: {data['topic']}\n\n"
+            f"{data['message']}"
+        )
+        OutgoingEmail.objects.create(
+            subject=f"[{settings.PLATFORM_NAME}] {data['topic']}",
+            body=body,
+            sender=settings.DEFAULT_FROM_EMAIL,
+            recipients=[settings.CONTACT_EMAIL],
+            reply_to=[data['email']],
+            available_at=timezone.now(),
+        )
+        return Response({'detail': 'Message received.'}, status=status.HTTP_202_ACCEPTED)
+
+
+contact_message = ContactMessageView.as_view()

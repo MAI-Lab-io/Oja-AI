@@ -1,6 +1,7 @@
 import re
 from datetime import datetime, timedelta
 from io import StringIO
+import json
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
@@ -116,6 +117,9 @@ class AccountFlowTests(TestCase):
         self.assertFalse(user.check_password(PASSWORD))
         self.assertTrue(OutgoingEmail.objects.filter(subject__icontains='password').exists())
 
+
+
+
     def test_expired_reset_and_verification_tokens_are_rejected(self):
         self.create_user(verified=False)
         self.post(AUTH + 'login', {'email': 'alice@example.com', 'password': PASSWORD})
@@ -186,7 +190,7 @@ class AccountFlowTests(TestCase):
         self.assertEqual(self.client.get('/api/v1/accounts/me/').status_code, 403)
 
     def test_outbox_delivers_and_retries_without_losing_messages(self):
-        queued = OutgoingEmail.objects.create(subject='Account test', body='Test message', sender='noreply@example.com', recipients=['alice@example.com'], available_at=timezone.now())
+        queued = OutgoingEmail.objects.create(subject='Account test', body='Test message', sender='noreply@example.com', recipients=['alice@example.com'], reply_to=['reply@example.com'], available_at=timezone.now())
         with patch('django.core.mail.EmailMultiAlternatives.send', side_effect=OSError('SMTP unavailable')):
             call_command('deliver_account_email', once=True, stdout=StringIO(), stderr=StringIO())
         queued.refresh_from_db()
@@ -197,6 +201,7 @@ class AccountFlowTests(TestCase):
         call_command('deliver_account_email', once=True, stdout=StringIO())
         self.assertFalse(OutgoingEmail.objects.exists())
         self.assertEqual(mail.outbox[-1].subject, 'Account test')
+        self.assertEqual(mail.outbox[-1].reply_to, ['reply@example.com'])
 
     def test_verification_link_copied_from_console_output_is_valid(self):
         self.post(AUTH + 'signup', {'first_name': 'Alice', 'last_name': 'Researcher', 'email': 'alice@example.com', 'username': 'alice', 'password': PASSWORD})
@@ -230,3 +235,55 @@ class AccountFlowTests(TestCase):
         self.assertIn(response.status_code, (200, 401), response.content)
         user.refresh_from_db()
         self.assertTrue(user.check_password(NEW_PASSWORD))
+
+
+class ContactMessageTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    @override_settings(CONTACT_EMAIL='contact@example.com', DEFAULT_FROM_EMAIL='Oja AI <noreply@example.com>')
+    def test_contact_form_queues_message_with_reply_to(self):
+        response = self.client.post('/api/v1/accounts/contact/', data=json.dumps({
+            'name': 'Ada Lovelace',
+            'email': 'ada@example.com',
+            'topic': 'Platform question',
+            'message': 'I have a question about the platform.',
+            'website': '',
+        }), content_type='application/json')
+
+        self.assertEqual(response.status_code, 202, response.content)
+        queued = OutgoingEmail.objects.get()
+        self.assertEqual(queued.recipients, ['contact@example.com'])
+        self.assertEqual(queued.reply_to, ['ada@example.com'])
+        self.assertEqual(queued.sender, 'Oja AI <noreply@example.com>')
+        self.assertIn('Ada Lovelace', queued.body)
+        self.assertIn('I have a question about the platform.', queued.body)
+
+    @override_settings(CONTACT_EMAIL='contact@example.com')
+    def test_contact_form_honeypot_is_accepted_without_sending(self):
+        response = self.client.post('/api/v1/accounts/contact/', data=json.dumps({
+            'name': 'Bot', 'email': 'bot@example.com', 'topic': 'Other',
+            'message': 'This is a bot submission.', 'website': 'https://spam.example',
+        }), content_type='application/json')
+
+        self.assertEqual(response.status_code, 202)
+        self.assertFalse(OutgoingEmail.objects.exists())
+
+    @override_settings(CONTACT_EMAIL='contact@example.com')
+    def test_contact_form_rejects_invalid_email_and_short_message(self):
+        response = self.client.post('/api/v1/accounts/contact/', data=json.dumps({
+            'name': 'Visitor', 'email': 'not-an-email', 'topic': 'Other', 'message': 'short',
+        }), content_type='application/json')
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(OutgoingEmail.objects.exists())
+
+    @override_settings(CONTACT_EMAIL='')
+    def test_contact_form_requires_recipient_configuration(self):
+        response = self.client.post('/api/v1/accounts/contact/', data=json.dumps({
+            'name': 'Visitor', 'email': 'visitor@example.com', 'topic': 'Other',
+            'message': 'Please help me with this platform.',
+        }), content_type='application/json')
+
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(OutgoingEmail.objects.exists())

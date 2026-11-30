@@ -28,12 +28,13 @@ class User(AbstractUser):
 
 
 class OutgoingEmail(models.Model):
-    """Durable outbox: authentication requests never wait for SMTP delivery."""
+    """Durable outbox so requests do not wait for SMTP delivery."""
     subject = models.CharField(max_length=998)
     body = models.TextField()
     html = models.TextField(blank=True)
     sender = models.CharField(max_length=320)
     recipients = models.JSONField()
+    reply_to = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     available_at = models.DateTimeField()
     attempts = models.PositiveSmallIntegerField(default=0)

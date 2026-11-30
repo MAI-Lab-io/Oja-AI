@@ -9,14 +9,14 @@ from accounts.models import OutgoingEmail
 
 
 class Command(BaseCommand):
-    help = 'Deliver authentication email from the outbox; use --once for one batch.'
+    help = 'Deliver queued email from the outbox; use --once for one batch.'
 
     def add_arguments(self, parser):
         parser.add_argument('--once', action='store_true')
 
     def handle(self, *args, **options):
         backend = settings.MAILERS['default']['BACKEND']
-        self.stdout.write(f'Account email worker started. Backend: {backend}')
+        self.stdout.write(f'Email outbox worker started. Backend: {backend}')
         if backend == 'django.core.mail.backends.console.EmailBackend':
             self.stderr.write(
                 'WARNING: Standard console email may encode/split links. '
@@ -31,7 +31,10 @@ class Command(BaseCommand):
                     ).order_by('available_at').first()
                     if queued is None:
                         break
-                    message = EmailMultiAlternatives(queued.subject, queued.body, queued.sender, queued.recipients)
+                    message = EmailMultiAlternatives(
+                        queued.subject, queued.body, queued.sender, queued.recipients,
+                        reply_to=queued.reply_to,
+                    )
                     if queued.html:
                         message.attach_alternative(queued.html, 'text/html')
                     try:
