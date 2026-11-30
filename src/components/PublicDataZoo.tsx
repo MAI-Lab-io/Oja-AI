@@ -18,6 +18,8 @@ import { type DatasetSplits } from '../lib/datasetSplits'
 import { compareCatalogItems } from '../lib/catalogSort'
 import { formatArtifactSize as sizeLabel } from '../lib/catalogFormat'
 import { useCatalogDetail, usePublishedVersions } from '../lib/catalogDetail'
+import { RepositoryDiscussion } from './RepositoryDiscussion'
+import { SiteHeader } from './SiteHeader'
 
 type Metadata = {
   citation?: string; task?: string; modality?: string; license?: string; languages?: string[]; tags?: string[]
@@ -71,11 +73,12 @@ function DatasetVersions({ dataset, onBack, releaseId, version, onReleaseChange,
         {release.metadata.citation && <section><h3 className="font-semibold mb-2">Citation</h3><MarkdownCard>{release.metadata.citation}</MarkdownCard></section>}<details><summary className="cursor-pointer font-medium">View complete metadata and provenance</summary><pre className="data-zoo-json">{JSON.stringify({ release_id: release.id, published_at: release.published_at, parent: release.parent, metadata: release.metadata, sources: release.sources, manifest_sha256: release.manifest_sha256 }, null, 2)}</pre></details>
       </CardContent></Card></TabsContent>
     </Tabs>}
+    {release && <section className="mt-10" aria-label="Dataset discussion"><RepositoryDiscussion repositoryId={dataset.id} /></section>}
   </section>
 }
 
 export function PublicDataZoo({ embedded = false }: { embedded?: boolean }) {
-  const { user } = useAuth()
+  const { user, signOut } = useAuth()
   const [datasets, setDatasets] = useState<Dataset[]>([])
   const detail = useCatalogDetail<Dataset>('dataset')
   const selected = detail.repository
@@ -127,7 +130,7 @@ export function PublicDataZoo({ embedded = false }: { embedded?: boolean }) {
   const Content = embedded ? 'section' : 'main'
   const Heading = embedded ? 'h2' : 'h1'
   return <div className={embedded ? 'space-y-5' : 'min-h-screen bg-gray-50'}>
-    {!embedded && <header className="bg-white border-b"><nav aria-label="Oja Datasets navigation" className="page-container page-header"><a href="/" aria-label={'\u1ECCJ\u00C0 AI home'} className="font-bold text-xl">{'\u1ECCJ\u00C0 AI'}</a><div className="page-actions"><a href="/">Home</a>{user ? <Button asChild><a href="/dashboard">Dashboard</a></Button> : <><Button asChild variant="outline"><a href="/auth/login">Sign in</a></Button><Button asChild><a href="/auth/signup">Create account to contribute</a></Button></>}</div></nav></header>}
+    {!embedded && <SiteHeader activePage="datasets" signedIn={!!user} displayName={user?.username} onSignOut={signOut} />}
     <Content className={embedded ? 'data-zoo space-y-5' : 'data-zoo page-container page-content space-y-5'}>
       <div className="data-zoo-title"><div><Heading className="text-3xl font-bold">Oja Datasets</Heading><p className="text-gray-600 mt-2">Discover, download, and contribute versioned datasets across AI domains.</p></div>{!loading && !error && <Badge variant="secondary">{total} public {total === 1 ? 'dataset' : 'datasets'}</Badge>}</div>
       {detail.hasDetail ? (selected ? <DatasetVersions key={selected.id} dataset={selected} onBack={detail.close} releaseId={detail.releaseId} version={detail.version} onReleaseChange={detail.setRelease} section={detail.section} onSectionChange={detail.setSection} /> : <div className="space-y-4"><Button variant="outline" onClick={detail.close}>Back to dataset list</Button>{detail.error ? <p role="alert">{detail.error}</p> : <p role="status">Loading dataset details...</p>}</div>) : <Tabs defaultValue="browse" className="platform-tabs">

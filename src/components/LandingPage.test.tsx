@@ -30,7 +30,10 @@ it('animates to the exact database counts without invented suffixes or percentag
   }
   expect(screen.queryByText('Satisfaction')).toBeNull()
   expect(screen.queryByText('Institutions')).toBeNull()
-  expect(screen.getByRole('link', { name: 'Home', exact: true }).getAttribute('href')).toBe('#home')
+  expect(screen.getByRole('link', { name: 'ỌJÀ AI home' }).getAttribute('href')).toBe('/')
+  const navigation = within(screen.getByRole('navigation', { name: 'Main navigation' }))
+  expect(navigation.getByRole('link', { name: 'Oja Models' }).getAttribute('href')).toBe('/models')
+  expect(navigation.getByRole('link', { name: 'Oja Datasets' }).getAttribute('href')).toBe('/datasets')
   const cta = within(screen.getByRole('region', { name: 'Get started with Oja AI' }))
   expect(cta.getByRole('heading', { name: 'Ready to evaluate your models?' })).toBeTruthy()
   expect(cta.getByRole('button', { name: 'Start Your Journey' })).toBeTruthy()

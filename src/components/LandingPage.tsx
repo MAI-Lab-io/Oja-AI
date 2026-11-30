@@ -4,7 +4,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/
 import { Badge } from './ui/badge'
 import { apiRequest } from '../lib/api'
 import { 
-  Brain, 
   Upload, 
   BarChart3, 
   Users, 
@@ -18,8 +17,6 @@ import {
   TrendingUp,
   Award,
   Globe,
-  LogIn,
-  User,
   Sparkles,
   Heart,
   Activity,
@@ -37,11 +34,11 @@ import {
   Layers,
   Cpu,
   FileText,
-  Home,
-  Info,
   BookOpen
 } from 'lucide-react'
 import { HomeMarketPreview } from './HomeMarketPreview'
+import { SiteFooter } from './SiteFooter'
+import { SiteHeader } from './SiteHeader'
 
 interface User {
   id: string
@@ -52,6 +49,7 @@ interface User {
 
 interface LandingPageProps {
   onLoginClick: () => void
+  onSignOut?: () => Promise<void>
   onGetStarted?: () => void
   user?: User | null
   isSignedIn?: boolean
@@ -111,7 +109,7 @@ function StatItem({ value, label }: { value: number | null; label: string }) {
   )
 }
 
-export function LandingPage({ onLoginClick, onGetStarted = onLoginClick, user, isSignedIn }: LandingPageProps) {
+export function LandingPage({ onLoginClick, onSignOut, onGetStarted = onLoginClick, user, isSignedIn }: LandingPageProps) {
   const [statistics, setStatistics] = useState<{ models: number; datasets: number; published_versions: number; contributors: number } | null>(null)
   const [statisticsError, setStatisticsError] = useState(false)
   useEffect(() => {
@@ -120,77 +118,9 @@ export function LandingPage({ onLoginClick, onGetStarted = onLoginClick, user, i
       .catch(() => { if (active) setStatisticsError(true) })
     return () => { active = false }
   }, [])
-  // Get user's name
-  const userName = user?.name || user?.email?.split('@')[0] || 'Guest'
-
   return (
     <div className="min-h-screen bg-white">
-      {/* Header */}
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            {/* Logo */}
-            <div className="flex items-center space-x-3">
-              <div className="p-2 bg-indigo-100 rounded-lg">
-                <Brain className="h-6 w-6 text-indigo-600" />
-              </div>
-              <div>
-                <h1 className="text-xl font-semibold text-gray-900"><a href="/" aria-label="ỌJÀ AI home">ỌJÀ AI</a></h1>
-              </div>
-            </div>
-            
-            {/* Navigation */}
-            <nav className="hidden md:flex items-center space-x-8">
-              <a href="#home" className="text-gray-700 hover:text-indigo-600 transition-colors">
-                Home
-              </a>
-              <a href="#services" className="text-gray-700 hover:text-indigo-600 transition-colors">
-                Services
-              </a>
-              <a href="#blog" className="text-gray-700 hover:text-indigo-600 transition-colors">
-                Blog
-              </a>
-              <a href="#contact" className="text-gray-700 hover:text-indigo-600 transition-colors">
-                Contact
-              </a>
-              
-              {/* ─── Show User Info or Login Button ───────────────────────────── */}
-              {isSignedIn && user ? (
-                <div className="flex items-center space-x-3">
-                  <div className="flex items-center space-x-2">
-                    <span className="text-sm font-medium text-gray-700">
-                      {userName}
-                    </span>
-                  </div>
-                  <Button 
-                    onClick={onLoginClick} 
-                    variant="outline" 
-                    size="sm"
-                    className="text-indigo-600 border-indigo-300 hover:bg-indigo-50"
-                  >
-                    Dashboard
-                  </Button>
-                </div>
-              ) : (
-                <Button onClick={onLoginClick} className="bg-indigo-600 hover:bg-indigo-700">
-                  <LogIn className="h-4 w-4 mr-2" />
-                  Login
-                </Button>
-              )}
-            </nav>
-            
-            {/* Mobile menu button */}
-            <div className="md:hidden flex items-center space-x-2">
-              {isSignedIn && user && (
-                <span className="text-sm font-medium text-gray-700">{userName}</span>
-              )}
-              <Button onClick={onLoginClick} size="sm">
-                {isSignedIn ? 'Dashboard' : 'Login'}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <SiteHeader activePage="home" signedIn={!!isSignedIn && !!user} displayName={user?.name || user?.email?.split('@')[0]} onAccountAction={onLoginClick} onSignOut={onSignOut} />
 
       {/* Hero Section */}
       <section id="home" className="py-20 bg-gradient-to-br from-indigo-50 to-blue-50">
@@ -210,12 +140,9 @@ export function LandingPage({ onLoginClick, onGetStarted = onLoginClick, user, i
                   The premier marketplace for AI models and datasets. Upload, evaluate, and discover 
                   cutting-edge machine learning models and datasets across domains.
                 </p>
-                <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                  <Button onClick={onGetStarted} size="lg" className="bg-indigo-600 hover:bg-indigo-700">
-                    Browse market <ArrowRight className="ml-2 h-4 w-4" />
-                  </Button>
-                  <Button variant="outline" size="lg">
-                    Learn More
+                <div className="flex justify-center">
+                  <Button asChild variant="outline" size="lg">
+                    <a href="#what-is-oja-ai">Learn More</a>
                   </Button>
                 </div>
               </>
@@ -226,7 +153,7 @@ export function LandingPage({ onLoginClick, onGetStarted = onLoginClick, user, i
       <HomeMarketPreview />
 
       {/* Features Section */}
-      <section className="py-20 bg-white">
+      <section id="what-is-oja-ai" className="scroll-mt-20 py-20 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
@@ -414,59 +341,7 @@ export function LandingPage({ onLoginClick, onGetStarted = onLoginClick, user, i
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="bg-gray-900 text-white py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-            <div>
-              <div className="flex items-center space-x-3 mb-4">
-                <div className="p-2 bg-indigo-600 rounded-lg">
-                  <Brain className="h-6 w-6 text-white" />
-                </div>
-                <span className="text-xl font-semibold">ỌJÀ AI</span>
-              </div>
-              <p className="text-gray-400">
-                Advancing AI through shared models, datasets, collaborative innovation, and accessible technology.
-              </p>
-            </div>
-            
-            <div>
-              <h4 className="font-semibold mb-4">Platform</h4>
-              <ul className="space-y-2 text-gray-400">
-                <li><a href="/models" className="hover:text-white transition-colors">Oja Models</a></li>
-                <li><a href="/datasets" className="hover:text-white transition-colors">Oja Datasets</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Evaluation Tools</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Analytics</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">API Access</a></li>
-              </ul>
-            </div>
-            
-            <div>
-              <h4 className="font-semibold mb-4">Resources</h4>
-              <ul className="space-y-2 text-gray-400">
-                <li><a href="#" className="hover:text-white transition-colors">Documentation</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Tutorials</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Research Papers</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Community</a></li>
-              </ul>
-            </div>
-            
-            <div>
-              <h4 className="font-semibold mb-4">Company</h4>
-              <ul className="space-y-2 text-gray-400">
-                <li><a href="#" className="hover:text-white transition-colors">About Us</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Careers</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Privacy Policy</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Terms of Service</a></li>
-              </ul>
-            </div>
-          </div>
-          
-          <div className="border-t border-gray-800 mt-12 pt-8 text-center text-gray-400">
-            <p>© 2025 MAILAB. All rights reserved</p>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

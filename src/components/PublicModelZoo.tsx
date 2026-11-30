@@ -12,6 +12,8 @@ import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 import { MarkdownCard } from './MarkdownCard'
 import { useCatalogDetail, usePublishedVersions } from '../lib/catalogDetail'
+import { RepositoryDiscussion } from './RepositoryDiscussion'
+import { SiteHeader } from './SiteHeader'
 
 type Model = {
   id: string; name: string; slug: string; owner: string; description: string
@@ -39,11 +41,12 @@ function ModelVersions({ model, onBack, releaseId, version, onReleaseChange, sec
       <TabsContent value="files"><Card><CardHeader><CardTitle>Model files</CardTitle><p className="text-sm text-gray-600">Download validated files from this published version.</p></CardHeader><CardContent><Table aria-label="Published model files"><TableHeader><TableRow><TableHead>File</TableHead><TableHead>Size</TableHead><TableHead>Scan status</TableHead><TableHead>Download</TableHead></TableRow></TableHeader><TableBody>{release.files.filter((file: any) => file.status === 'ready').map((file: any) => <TableRow key={file.id}><TableCell>{file.path}</TableCell><TableCell>{formatSize(file.size)}</TableCell><TableCell>{file.scan_status === 'clean' ? <Badge variant="secondary">Malware scan passed</Badge> : <span className="text-xs text-amber-800">{file.scan_status === 'not_scanned' ? 'Not malware scanned' : 'Scan status unavailable'}</span>}</TableCell><TableCell>{file.download_url ? <DownloadLink className="underline text-indigo-700" href={file.download_url} filename={file.path.split('/').pop()}><Download size={16} aria-hidden="true" />Download {file.path}</DownloadLink> : 'Unavailable'}</TableCell></TableRow>)}</TableBody></Table></CardContent></Card></TabsContent>
       <TabsContent value="provenance"><Card><CardHeader><CardTitle>Provenance and metadata</CardTitle></CardHeader><CardContent className="space-y-5"><div className="catalog-upstream"><h3 className="font-semibold mb-2">Exact upstream release</h3><p>Use this release ID when referencing this model in provenance.</p><code className="data-zoo-release-id">{release.id}</code></div><a className="underline text-indigo-700" href={`/api/v1/releases/${release.id}/manifest/`} target="_blank" rel="noreferrer">View release manifest and checksums</a>{release.metadata.citation && <section><h3 className="font-semibold mb-2">Citation</h3><MarkdownCard>{release.metadata.citation}</MarkdownCard></section>}<details><summary className="cursor-pointer font-medium">View complete metadata and provenance</summary><pre className="data-zoo-json">{JSON.stringify({release_id:release.id,published_at:release.published_at,parent:release.parent,metadata:release.metadata,sources:release.sources,manifest_sha256:release.manifest_sha256},null,2)}</pre></details></CardContent></Card></TabsContent>
     </Tabs>}
+    {release && <section className="mt-10" aria-label="Model discussion"><RepositoryDiscussion repositoryId={model.id} /></section>}
   </section>
 }
 
 export function PublicModelZoo({ embedded = false }: { embedded?: boolean }) {
-  const { user } = useAuth()
+  const { user, signOut } = useAuth()
   const [models, setModels] = useState<Model[]>([])
   const [total, setTotal] = useState(0)
   const [ordering, setOrdering] = useState('newest')
@@ -98,7 +101,7 @@ export function PublicModelZoo({ embedded = false }: { embedded?: boolean }) {
   const Content = embedded ? 'section' : 'main'
   const Heading = embedded ? 'h2' : 'h1'
   return <div className={embedded ? 'space-y-5' : 'min-h-screen bg-gray-50'}>
-    {!embedded && <header className="bg-white border-b"><nav aria-label="Oja Models navigation" className="page-container page-header"><a href="/" aria-label={'\u1ECCJ\u00C0 AI home'} className="font-bold text-xl">{'\u1ECCJ\u00C0 AI'}</a><div className="page-actions"><a href="/">Home</a>{user ? <Button asChild><a href="/dashboard">Manage my models</a></Button> : <><Button asChild variant="outline"><a href="/auth/login">Sign in</a></Button><Button asChild><a href="/auth/signup">Create account to contribute</a></Button></>}</div></nav></header>}
+    {!embedded && <SiteHeader activePage="models" signedIn={!!user} displayName={user?.username} onSignOut={signOut} />}
     <Content className={embedded ? 'data-zoo space-y-5' : 'data-zoo page-container page-content space-y-5'}>
       <div className="data-zoo-title"><div><Heading className="text-3xl font-bold">Oja Models</Heading><p className="text-gray-600 mt-2">Discover, download, and contribute versioned models across AI domains.</p></div>{!loading && !error && <Badge variant="secondary">{total} public {total === 1 ? 'model' : 'models'}</Badge>}</div>
       {detail.hasDetail && !selected && <div className="space-y-4"><Button variant="outline" onClick={detail.close}>Back to model list</Button>{detail.error ? <p role="alert">{detail.error}</p> : <p role="status">Loading model details...</p>}</div>}
