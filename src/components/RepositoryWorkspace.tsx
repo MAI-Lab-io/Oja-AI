@@ -363,6 +363,7 @@ export function RepositoryWorkspace({ kind, publicOnly = false }: { kind: Kind; 
               {kind === 'dataset' && <p className="text-xs break-all">Artifact ID: {item.id}</p>}
               {item.scan_status === 'not_scanned' && <p className="text-xs text-amber-800">Not malware scanned</p>}
               {item.scan_status === 'clean' && <p className="text-xs text-green-800">Malware scan passed</p>}
+              {item.scan_status === 'infected' && <p className="text-xs text-red-800">Malware detected; this file was rejected.</p>}
               {item.error && <p className="text-sm text-red-800">{item.error}</p>}
               <div className="flex gap-3">{item.download_url && <a className="underline text-sm" href={item.download_url}>Download</a>}
                 {editable && <Button variant="ghost" size="sm" disabled={busy || ['receiving', 'validating'].includes(item.status)} onClick={() => void run(async () => { await apiRequest(`${root}/artifacts/${item.id}/`, { method: 'DELETE' }); await refreshRelease(release.id) })}>Remove from draft</Button>}

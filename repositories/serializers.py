@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from repositories.metadata import StrictSerializer
-from .models import Repository
+from .models import DiscussionPost, Repository
 from releases.models import Release, SourceLink
 from artifacts.models import Artifact
 from datasets.metadata import DatasetMetadataSerializer
@@ -50,6 +50,53 @@ class RepositorySerializer(serializers.ModelSerializer):
         if self.instance and any(field in attrs and attrs[field] != getattr(self.instance, field) for field in ['kind', 'slug']):
             raise serializers.ValidationError('Repository type and slug are fixed at creation.')
         return attrs
+
+
+class DiscussionPostSerializer(serializers.ModelSerializer):
+    author = serializers.CharField(source='author.username', read_only=True)
+    author_is_staff = serializers.BooleanField(source='author.is_staff', read_only=True)
+    content = serializers.CharField(max_length=5000, trim_whitespace=True)
+    parent = serializers.PrimaryKeyRelatedField(queryset=DiscussionPost.objects.all(), required=False, allow_null=True, write_only=True)
+    replies = serializers.SerializerMethodField()
+
+    class Meta:
+        model = DiscussionPost
+        fields = ['id', 'author', 'author_is_staff', 'content', 'is_removed', 'parent', 'replies', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'author', 'author_is_staff', 'is_removed', 'replies', 'created_at', 'updated_at']
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.is_removed:
+            data['content'] = 'This comment was removed by the ỌJÀ AI team.'
+        return data
+
+    def validate(self, attrs):
+        parent = attrs.get('parent')
+        repository = self.context.get('repository')
+        if parent and (parent.repository_id != repository.pk or parent.parent_id):
+            raise serializers.ValidationError({'parent': 'Replies must reference a topic in this repository.'})
+        if parent and parent.is_removed:
+            raise serializers.ValidationError({'parent': 'Replies cannot be added to a removed discussion.'})
+        return attrs
+
+    def get_replies(self, instance):
+        replies = instance.replies.select_related('author').all()
+        return DiscussionReplySerializer(replies, many=True).data
+
+
+class DiscussionReplySerializer(serializers.ModelSerializer):
+    author = serializers.CharField(source='author.username', read_only=True)
+    author_is_staff = serializers.BooleanField(source='author.is_staff', read_only=True)
+
+    class Meta:
+        model = DiscussionPost
+        fields = ['id', 'author', 'author_is_staff', 'content', 'is_removed', 'created_at']
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.is_removed:
+            data['content'] = 'This comment was removed by the ỌJÀ AI team.'
+        return data
 
 
 class ArtifactSerializer(serializers.ModelSerializer):

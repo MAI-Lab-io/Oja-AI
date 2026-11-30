@@ -28,10 +28,10 @@ from artifacts.storage import storage
 from artifacts.streams import BoundedRequestFile
 from artifacts.validation import check_extension, extension, EXTENSIONS
 from releases.models import Release, ReleaseEvent, SourceLink
-from .models import Repository
+from .models import DiscussionPost, Repository
 from .metadata import LICENSES
 from .pagination import CatalogPagination
-from .serializers import RepositorySerializer, ReleaseSerializer, ArtifactSerializer, UploadReservationSerializer, validate_metadata
+from .serializers import RepositorySerializer, ReleaseSerializer, ArtifactSerializer, DiscussionPostSerializer, UploadReservationSerializer, validate_metadata
 from datasets.split_files import validate_split_files
 from artifacts.downloads import CompletedDownload, release_archive
 
@@ -48,6 +48,10 @@ class StorageUnavailable(APIException):
 
 class UploadThrottle(UserRateThrottle):
     rate = '600/min'
+
+
+class DiscussionThrottle(UserRateThrottle):
+    rate = '20/hour'
 
 
 class CatalogPermission(BasePermission):
@@ -185,6 +189,33 @@ class RepositoryViewSet(viewsets.ModelViewSet):
         except (ProtectedError, IntegrityError):
             raise Conflict('This repository is still referenced and cannot be deleted. Remove draft references first, or make it private instead.')
         return Response(status=204)
+
+    @action(detail=True, methods=['get', 'post'], permission_classes=[AllowAny], throttle_classes=[DiscussionThrottle])
+    def discussion(self, request, pk=None):
+        repository = self.get_object()
+        if request.method == 'GET':
+            reply_threads = DiscussionPost.objects.select_related('author').order_by('created_at', 'id')
+            posts = repository.discussion_posts.filter(parent__isnull=True).select_related('author').prefetch_related(Prefetch('replies', queryset=reply_threads))[:200]
+            return Response({'count': repository.discussion_posts.filter(parent__isnull=True).count(), 'results': DiscussionPostSerializer(posts, many=True, context={'repository': repository}).data})
+        if not request.user.is_staff and not IsVerifiedContributor().has_permission(request, self):
+            raise PermissionDenied(IsVerifiedContributor.message)
+        serializer = DiscussionPostSerializer(data=request.data, context={'repository': repository})
+        serializer.is_valid(raise_exception=True)
+        post = serializer.save(repository=repository, author=request.user)
+        return Response(DiscussionPostSerializer(post).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['delete'], url_path=r'discussion/(?P<post_id>[^/.]+)', permission_classes=[AllowAny], throttle_classes=[DiscussionThrottle])
+    def remove_discussion_post(self, request, pk=None, post_id=None):
+        if not request.user.is_authenticated or not request.user.is_staff:
+            raise PermissionDenied('Only the ỌJÀ AI team can remove discussion comments.')
+        repository = get_object_or_404(Repository, pk=pk)
+        post = get_object_or_404(DiscussionPost, pk=post_id, repository=repository)
+        if not post.is_removed:
+            post.is_removed = True
+            post.removed_at = timezone.now()
+            post.removed_by = request.user
+            post.save(update_fields=['is_removed', 'removed_at', 'removed_by', 'updated_at'])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=['get', 'post'])
     def releases(self, request, pk=None):

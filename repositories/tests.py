@@ -26,12 +26,75 @@ from artifacts.processing import process_one, cleanup_expired, cleanup_deleted
 from artifacts.storage import storage
 from artifacts.validation import inspect_format, malware_scan
 from releases.models import Release, ReleaseEvent
-from .models import Repository
+from .models import DiscussionPost, Repository
 
 
 def metadata(kind='dataset'):
     common = {'license': 'CC-BY-4.0', 'task': 'classification', 'intended_use': 'Research', 'limitations': 'Small sample; evaluate bias.'}
     return {**common, **({'modality': 'tabular', 'collection_method': 'Synthetic samples', 'contains_personal_data': 'no', 'splits': {}, 'features': []} if kind == 'dataset' else {'framework': 'pytorch', 'architecture': 'Linear classifier', 'training_description': 'Trained on synthetic data'})}
+
+
+class RepositoryDiscussionTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username='discussion-owner', email='discussion-owner@example.com', password='Long-testing-password-892!')
+        EmailAddress.objects.create(user=self.owner, email=self.owner.email, verified=True, primary=True)
+        self.repository = Repository.objects.create(owner=self.owner, kind='model', name='Discussion model', slug='discussion-model', description='A model for discussion.', visibility='public')
+        Release.objects.create(repository=self.repository, created_by=self.owner, version='1.0.0', status='published', published_at=timezone.now())
+        self.dataset = Repository.objects.create(owner=self.owner, kind='dataset', name='Discussion dataset', slug='discussion-dataset', description='A dataset for discussion.', visibility='public')
+        Release.objects.create(repository=self.dataset, created_by=self.owner, version='1.0.0', status='published', published_at=timezone.now())
+        self.path = f'/api/v1/repositories/{self.repository.pk}/discussion/'
+        self.client = Client()
+        self.client.force_login(self.owner)
+
+    def test_public_discussion_is_readable_and_verified_users_can_post(self):
+        anonymous = Client()
+        self.assertEqual(anonymous.get(self.path).json(), {'count': 0, 'results': []})
+        self.assertEqual(anonymous.post(self.path, {'content': 'Question'}, content_type='application/json').status_code, 403)
+
+        posted = self.client.post(self.path, {'content': 'How was this model evaluated?'}, content_type='application/json')
+        self.assertEqual(posted.status_code, 201, posted.content)
+        self.assertEqual(posted.json()['author'], self.owner.username)
+        topic_id = posted.json()['id']
+        reply = self.client.post(self.path, {'content': 'It was tested on a held-out set.', 'parent': topic_id}, content_type='application/json')
+        self.assertEqual(reply.status_code, 201, reply.content)
+
+        staff = User.objects.create_user(username='oja-admin', email='oja-admin@example.com', password='Long-testing-password-892!', is_staff=True)
+        staff_client = Client()
+        staff_client.force_login(staff)
+        staff_reply = staff_client.post(self.path, {'content': 'Oja AI admin response.', 'parent': topic_id}, content_type='application/json')
+        self.assertEqual(staff_reply.status_code, 201, staff_reply.content)
+        self.assertTrue(staff_reply.json()['author_is_staff'])
+
+        topic = anonymous.get(self.path).json()['results'][0]
+        self.assertEqual(topic['content'], 'How was this model evaluated?')
+        self.assertEqual(len(topic['replies']), 2)
+        self.assertTrue(any(item['author_is_staff'] for item in topic['replies']))
+        dataset_path = f'/api/v1/repositories/{self.dataset.pk}/discussion/'
+        self.assertEqual(anonymous.get(dataset_path).json(), {'count': 0, 'results': []})
+        self.assertEqual(self.client.post(dataset_path, {'content': 'What are the dataset limitations?'}, content_type='application/json').status_code, 201)
+
+    def test_private_discussion_is_not_visible_to_anonymous_users(self):
+        self.repository.visibility = 'private'
+        self.repository.save(update_fields=['visibility'])
+        self.assertEqual(Client().get(self.path).status_code, 404)
+
+    def test_only_oja_staff_can_remove_topics_and_replies_and_removed_text_is_hidden(self):
+        topic = self.client.post(self.path, {'content': 'A question that should be moderated.'}, content_type='application/json').json()
+        reply = self.client.post(self.path, {'content': 'A reply that should be moderated.', 'parent': topic['id']}, content_type='application/json').json()
+        staff = User.objects.create_user(username='oja-moderator', email='oja-moderator@example.com', password='Long-testing-password-892!', is_staff=True)
+        staff_client = Client()
+        staff_client.force_login(staff)
+
+        self.assertEqual(self.client.delete(f"/api/v1/repositories/{self.repository.pk}/discussion/{topic['id']}/").status_code, 403)
+        self.assertEqual(staff_client.delete(f"/api/v1/repositories/{self.repository.pk}/discussion/{reply['id']}/").status_code, 204)
+        self.assertEqual(staff_client.delete(f"/api/v1/repositories/{self.repository.pk}/discussion/{topic['id']}/").status_code, 204)
+
+        result = Client().get(self.path).json()['results'][0]
+        self.assertTrue(result['is_removed'])
+        self.assertEqual(result['content'], 'This comment was removed by the ỌJÀ AI team.')
+        self.assertTrue(result['replies'][0]['is_removed'])
+        self.assertEqual(result['replies'][0]['content'], 'This comment was removed by the ỌJÀ AI team.')
+        self.assertEqual(DiscussionPost.objects.get(pk=topic['id']).content, 'A question that should be moderated.')
 
 
 @override_settings(DEBUG=True, UPLOAD_SCAN_MODE='development', ARTIFACT_STORAGE_ROOT='')
