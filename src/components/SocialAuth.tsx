@@ -6,6 +6,7 @@ import { Input } from './ui/input'
 import { Label } from './ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import { Github } from 'lucide-react'
+import { SiteFooter } from './SiteFooter'
 
 type Provider = 'google' | 'github'
 const providers: { id: Provider; name: string }[] = [{ id: 'github', name: 'GitHub' }, { id: 'google', name: 'Google' }]
@@ -125,7 +126,7 @@ export function SocialAuth({ connections = false }: { connections?: boolean }) {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [connections, user?.id])
-  return <div className="auth-shell min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+  return <div className="flex min-h-screen flex-col"><main className="flex-1"><div className="auth-shell min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
     <Card className="w-full max-w-md">
       <CardHeader><CardTitle>{connections ? 'Linked sign-in accounts' : signup ? 'Complete your account' : 'Complete sign-in'}</CardTitle></CardHeader>
       <CardContent className="space-y-4">
@@ -167,5 +168,5 @@ export function SocialAuth({ connections = false }: { connections?: boolean }) {
         <div className="flex gap-4"><a href="/auth/login">Sign in</a><a href="/models">Oja Models</a></div>
       </CardContent>
     </Card>
-  </div>
+  </div></main><SiteFooter /></div>
 }

@@ -7,6 +7,7 @@ import { Label } from './ui/label'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 import { SocialLoginButtons } from './SocialAuth'
 import { AuthAccountPanel } from './AuthAccountPanel'
+import { SiteFooter } from './SiteFooter'
 import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 
 type Mode = 'login' | 'signup' | 'forgot-password' | 'reset-password' | 'verify-email' | 'verification-sent' | 'change-password'
@@ -121,7 +122,7 @@ export function AuthForm({ onBack }: { onBack?: () => void }) {
     window.history.replaceState({}, '', '/')
     if (onBack) onBack(); else window.location.assign('/')
   }
-  if (mode === 'login' || mode === 'signup') return <AuthAccountPanel mode={mode} open={dialogOpen}
+  if (mode === 'login' || mode === 'signup') return <div className="flex min-h-screen flex-col"><div className="flex-1"><AuthAccountPanel mode={mode} open={dialogOpen}
     onOpenChange={open => { setDialogOpen(open); if (!open) { setPassword(''); setShowPassword(false); setLoginStep('email'); setError('') } }}
     onNavigate={navigate} onBack={backHome}>
     <SocialLoginButtons compact returnToConnections={linkAfterLogin} />
@@ -147,8 +148,8 @@ export function AuthForm({ onBack }: { onBack?: () => void }) {
       {mode === 'login' && loginStep === 'email' && <button type="button" className="auth-text-action" onClick={() => navigate('forgot-password')}>Forgot password?</button>}
     </form>
     <details className="auth-link-help"><summary>Link a provider to an existing account</summary><p>Sign in with your current method, then <a href="/auth/connections">link Google or GitHub to your existing account</a>.</p></details>
-  </AuthAccountPanel>
-  return <div className="auth-shell min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+  </AuthAccountPanel></div><SiteFooter /></div>
+  return <div className="flex min-h-screen flex-col"><main className="flex-1"><div className="auth-shell min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
     <Card className="w-full max-w-md">
       <CardHeader><CardTitle>{titles[mode]}</CardTitle></CardHeader>
       <CardContent>
@@ -187,5 +188,5 @@ export function AuthForm({ onBack }: { onBack?: () => void }) {
         </form>
       </CardContent>
     </Card>
-  </div>
+  </div></main><SiteFooter /></div>
 }
