@@ -5,6 +5,7 @@ import { SocialAuth } from './components/SocialAuth'
 import { PublicCatalog } from './components/PublicCatalog'
 import { LandingPage } from './components/LandingPage'
 import { ContactPage } from './components/ContactPage'
+import { DocumentationPage, PrivacyPolicyPage, TermsOfServicePage } from './components/InformationPages'
 
 const App = lazy(() => import('./App'))
 
@@ -33,6 +34,9 @@ export function AppRouter() {
   if (['/models', '/model-zoo'].includes(pathname) || /^\/models\/[^/]+\/[^/]+\/?$/.test(window.location.pathname)) return <PublicCatalog initialTab="models" />
   if (['/datasets', '/data-zoo'].includes(pathname) || /^\/datasets\/[^/]+\/[^/]+\/?$/.test(window.location.pathname)) return <PublicCatalog initialTab="datasets" />
   if (pathname === '/contact') return <ContactPage />
+  if (pathname === '/documentation') return <DocumentationPage />
+  if (pathname === '/privacy') return <PrivacyPolicyPage />
+  if (pathname === '/terms') return <TermsOfServicePage />
   if (window.location.pathname === '/auth/provider-callback') return <SocialAuth />
   if (window.location.pathname === '/auth/connections') return <SocialAuth connections />
   if (window.location.pathname === '/auth' || window.location.pathname.startsWith('/auth/')) return <AuthForm onBack={() => updateRoute(value => value + 1)} />
