@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Brain, ChevronDown, Menu, X } from 'lucide-react'
 import { Button } from './ui/button'
 
-type Page = 'home' | 'models' | 'datasets' | 'contact'
+type Page = 'home' | 'models' | 'datasets' | 'contact' | 'documentation' | 'privacy' | 'terms'
 
 interface SiteHeaderProps {
   activePage: Page
@@ -17,9 +17,9 @@ export function SiteHeader({ activePage, signedIn = false, displayName, onAccoun
   const [signOutError, setSignOutError] = useState('')
   const aboutHref = activePage === 'home' ? '#what-is-oja-ai' : '/#what-is-oja-ai'
   const links = [
+    { label: 'About ỌJÀ AI', href: aboutHref, page: null },
     { label: 'Oja Models', href: '/models', page: 'models' },
     { label: 'Oja Datasets', href: '/datasets', page: 'datasets' },
-    { label: 'About ỌJÀ AI', href: aboutHref, page: null },
     { label: 'Contact', href: '/contact', page: 'contact' },
   ]
 
