@@ -141,7 +141,7 @@ export function LandingPage({ onLoginClick, onSignOut, onGetStarted = onLoginCli
                   cutting-edge machine learning models and datasets across domains.
                 </p>
                 <div className="flex justify-center">
-                  <Button asChild variant="outline" size="lg">
+                  <Button asChild size="lg" className="home-learn-more-button">
                     <a href="#what-is-oja-ai">Learn More</a>
                   </Button>
                 </div>
