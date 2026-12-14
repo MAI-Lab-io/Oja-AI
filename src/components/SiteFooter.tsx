@@ -24,7 +24,7 @@ export function SiteFooter() {
         <div>
           <h2 className="mb-4 font-semibold">Resources</h2>
           <ul className="space-y-2 text-gray-400">
-            <li><a href="#" className="transition-colors hover:text-white">Documentation</a></li>
+            <li><a href="/documentation" className="transition-colors hover:text-white">Documentation</a></li>
             <li><a href="#" className="transition-colors hover:text-white">Tutorials</a></li>
             <li><a href="#" className="transition-colors hover:text-white">Research Papers</a></li>
           </ul>
@@ -32,10 +32,10 @@ export function SiteFooter() {
         <div>
           <h2 className="mb-4 font-semibold">Company</h2>
           <ul className="space-y-2 text-gray-400">
-            <li><a href="#" className="transition-colors hover:text-white">About Us</a></li>
+            <li><a href="/#what-is-oja-ai" className="transition-colors hover:text-white">About Us</a></li>
             <li><a href="#" className="transition-colors hover:text-white">Careers</a></li>
-            <li><a href="#" className="transition-colors hover:text-white">Privacy Policy</a></li>
-            <li><a href="#" className="transition-colors hover:text-white">Terms of Service</a></li>
+            <li><a href="/privacy" className="transition-colors hover:text-white">Privacy Policy</a></li>
+            <li><a href="/terms" className="transition-colors hover:text-white">Terms of Service</a></li>
             <li><a href="/contact" className="transition-colors hover:text-white">Contact</a></li>
           </ul>
         </div>
